@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+
+{% block title %}ИИ-помощник — StudyMate{% endblock %}
+
+{% block content %}
+<section class="panel">
+  <div class="panel-title">
+    <div>
+      <h2>ИИ-помощник StudyMate</h2>
+      <p class="muted">Задайте вопрос по теме занятия, попросите разобрать задачу или подготовить план обучения.</p>
+    </div>
+  </div>
+
+  <div class="chat-feed" id="aiFeed">
+    <div class="chat-msg chat-msg--in">
+      <div class="chat-msg__meta">
+        <strong>ИИ-помощник</strong>
+        <span>готов к работе</span>
+      </div>
+      <div class="chat-msg__text">Привет! Напиши тему или вопрос — разберём шаг за шагом.</div>
+    </div>
+  </div>
+
+  <form class="chat-form" id="aiForm">
+    <textarea id="aiPrompt" rows="2" placeholder="Например: объясни JOIN в SQL простыми словами..." required></textarea>
+    <button class="btn primary" type="submit" id="aiSubmitBtn">Спросить ИИ</button>
+  </form>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script>
+(function () {
+  const form = document.getElementById("aiForm");
+  const input = document.getElementById("aiPrompt");
+  const feed = document.getElementById("aiFeed");
+  const btn = document.getElementById("aiSubmitBtn");
+  if (!form || !input || !feed || !btn) return;
+
+  function formatPlainMarkdown(raw) {
+    return String(raw || "")
+      .replace(/\$\$([\s\S]+?)\$\$/g, "$1")
+      .replace(/\$([^$\n]+?)\$/g, "$1")
+      .replace(/\\times/g, "×")
+      .replace(/\\rightarrow/g, "→")
+      .replace(/\\left|\\right/g, "")
+      .replace(/\\,/g, " ");
+  }
+
+  function appendBubble(author, text, isOut, asMarkdown = false) {
+    const wrap = document.createElement("div");
+    wrap.className = "chat-msg " + (isOut ? "chat-msg--out" : "chat-msg--in");
+
+    const meta = document.createElement("div");
+    meta.className = "chat-msg__meta";
+    meta.innerHTML = "<strong>" + author + "</strong><span>сейчас</span>";
+
+    const body = document.createElement("div");
+    body.className = "chat-msg__text";
+
+    if (asMarkdown && window.marked) {
+      const cleaned = formatPlainMarkdown(text);
+      body.innerHTML = window.marked.parse(cleaned);
+    } else {
+      body.style.whiteSpace = "pre-line";
+      body.textContent = text;
+    }
+
+    wrap.appendChild(meta);
+    wrap.appendChild(body);
+    feed.appendChild(wrap);
+    feed.scrollTop = feed.scrollHeight;
+    return body;
+  }
+
+  form.addEventListener("submit", async function (e) {
+    e.preventDefault();
+    const prompt = input.value.trim();
+    if (!prompt) return;
+
+    appendBubble("Вы", prompt, true, false);
+    input.value = "";
+    btn.disabled = true;
+    const loadingBubble = appendBubble("ИИ-помощник", "Думаю над ответом...", false, false);
+
+    try {
+      const resp = await fetch("/api/ai-assistant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt })
+      });
+      const data = await resp.json();
+      if (data.ok && data.reply) {
+        if (window.marked) {
+          loadingBubble.style.whiteSpace = "normal";
+          loadingBubble.innerHTML = window.marked.parse(formatPlainMarkdown(data.reply));
+        } else {
+          loadingBubble.textContent = data.reply;
+        }
+      } else {
+        loadingBubble.textContent = data.error || "Не удалось получить ответ от ИИ.";
+      }
+    } catch (err) {
+      loadingBubble.textContent = "Ошибка сети при обращении к /api/ai-assistant.";
+    } finally {
+      btn.disabled = false;
+      feed.scrollTop = feed.scrollHeight;
+    }
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% block title %}{{ 'Регистрация' if mode == 'register' else 'Вход' }} — StudyMate{% endblock %}
+
+{% block content %}
+<div class="auth-wrap">
+  <div class="auth-aside">
+    <div class="eyebrow">STUDYMATE COMMUNITY</div>
+    <h1>{{ 'Начни свой путь к новым знаниям.' if mode == 'register' else 'Рады видеть тебя снова.' }}</h1>
+    <p>Создавай связи, делись знаниями и достигай учебных целей вместе.</p>
+    <div class="auth-quote">«Большие достижения начинаются с маленьких шагов»</div>
+  </div>
+
+  <div class="auth-card">
+    <div class="eyebrow">{{ 'СОЗДАТЬ АККАУНТ' if mode == 'register' else 'С ВОЗВРАЩЕНИЕМ' }}</div>
+    <h2>{{ 'Регистрация' if mode == 'register' else 'Войти в StudyMate' }}</h2>
+    <p class="muted">
+      {{ 'Заполни данные, чтобы присоединиться к сообществу.' if mode == 'register' else 'Введи данные своей учётной записи.' }}
+    </p>
+
+    <form method="post" class="form">
+      {% if mode == 'register' %}
+        <label>
+          Полное имя
+          <input name="full_name" required placeholder="Например, Данияр Джапаров">
+        </label>
+      {% endif %}
+
+      <label>
+        Email
+        <input type="email" name="email" required placeholder="name@example.com">
+      </label>
+
+      <label>
+        Пароль
+        <input type="password" name="password" required minlength="6" placeholder="Не менее 6 символов">
+      </label>
+
+      {% if mode == 'register' %}
+        <label>
+          Я хочу
+          <select name="role">
+            <option value="student">Учиться и находить наставников</option>
+            <option value="mentor">Помогать другим как наставник</option>
+          </select>
+        </label>
+      {% endif %}
+
+      <button class="btn primary full">{{ 'Создать аккаунт' if mode == 'register' else 'Войти' }} →</button>
+    </form>
+
+    <p class="auth-switch">
+      {% if mode == 'register' %}
+        Уже есть аккаунт? <a href="{{ url_for('login') }}">Войти</a>
+      {% else %}
+        Впервые здесь? <a href="{{ url_for('register') }}">Создать аккаунт</a>
+      {% endif %}
+    </p>
+  </div>
+</div>
+{% endblock %}

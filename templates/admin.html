@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+
+{% block title %}Администрирование — StudyMate{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">УПРАВЛЕНИЕ ПЛАТФОРМОЙ</div>
+    <h1>Панель администратора</h1>
+    <p>Пользователи, занятия и модерация.</p>
+  </div>
+  <a class="btn primary" href="{{ url_for('analytics') }}">Открыть Big Data →</a>
+</div>
+
+<section class="panel">
+  <div class="panel-title">
+    <h2>Пользователи ({{ users|length }})</h2>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Имя</th>
+          <th>Email</th>
+          <th>Роль</th>
+          <th>Статус</th>
+          <th>Действие</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+          <tr>
+            <td>{{ u.full_name }}</td>
+            <td>{{ u.email }}</td>
+            <td>{{ u.role }}</td>
+            <td>{{ 'Активен' if u.is_active else 'Отключён' }}</td>
+            <td>
+              {% if u.role != 'admin' %}
+                <form method="post" action="{{ url_for('toggle_user', user_id=u.id) }}">
+                  <button class="small-btn">{{ 'Отключить' if u.is_active else 'Включить' }}</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Последние занятия</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Ученик</th>
+          <th>Наставник</th>
+          <th>Предмет</th>
+          <th>Дата</th>
+          <th>Статус</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for l in lessons %}
+          <tr>
+            <td>{{ l.student.full_name }}</td>
+            <td>{{ l.mentor.full_name }}</td>
+            <td>{{ l.subject.name }}</td>
+            <td>{{ l.scheduled_at.strftime('%d.%m.%Y %H:%M') }}</td>
+            <td>{{ l.status }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Модерация отзывов</h2>
+  {% for r in reviews %}
+    <div class="lesson-row">
+      <div class="lesson-info">
+        <b>{{ r.author.full_name }} · {{ r.rating }}/5</b>
+        <span>{{ r.comment }}</span>
+      </div>
+      <span class="status">{{ 'Опубликован' if r.is_visible else 'Скрыт' }}</span>
+      <form method="post" action="{{ url_for('toggle_review', review_id=r.id) }}">
+        <button class="small-btn">{{ 'Скрыть' if r.is_visible else 'Показать' }}</button>
+      </form>
+    </div>
+  {% else %}
+    <p class="muted">Отзывов пока нет.</p>
+  {% endfor %}
+</section>
+{% endblock %}

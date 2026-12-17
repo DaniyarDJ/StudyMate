@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+
+{% block title %}Личный кабинет — StudyMate
+<section class="panel" style="margin-top: 16px;">
+  <div class="panel-title">
+    <div>
+      <h3>Очки и достижения (Schoolhouse style)</h3>
+      <p class="muted">Уровень {{ user_gamification.level }} · {{ user_gamification.points }} очков активности</p>
+    </div>
+  </div>
+  {% if user_gamification.badges %}
+    <div style="display:flex; flex-wrap:wrap; gap:10px;">
+      {% for b in user_gamification.badges %}
+        <div class="gamification-badge-card" style="padding:12px 15px; border-radius:12px; background:#172642; border:1px solid rgba(253,186,116,0.4);">
+          <strong>{{ b.title }}</strong>
+          <div class="muted" style="font-size:12px;">{{ b.desc }}</div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="muted">Участвуйте в занятиях, общайтесь в чатах и отмечайте прогресс, чтобы открыть первые бейджи.</p>
+  {% endif %}
+</section>
+
+{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">ЛИЧНОЕ ПРОСТРАНСТВО</div>
+    <h1>Привет, {{ current_user.full_name.split()[0] }} 👋</h1>
+    <p>Здесь собраны твои занятия и учебные результаты.</p>
+  </div>
+  <a class="btn primary" href="{{ url_for('index') }}">Найти наставника +</a>
+</div>
+
+{% if current_user.role == 'mentor' %}
+  <div class="notice">
+    Панель наставника · Здесь отображаются заявки от студентов. Подтверждай удобные занятия и отмечай завершённые.
+  </div>
+{% endif %}
+
+<div class="dashboard-grid">
+  <section class="panel wide">
+    <div class="panel-title">
+      <div>
+        <h2>Мои занятия</h2>
+        <p class="muted">История и предстоящие встречи</p>
+      </div>
+      <span class="pill">{{ lessons|length }} всего</span>
+    </div>
+
+    {% for l in lessons %}
+      <div class="lesson-row">
+        <div class="date-box">
+          <b>{{ l.scheduled_at.strftime('%d') }}</b>
+          <span>{{ l.scheduled_at.strftime('%b') }}</span>
+        </div>
+        <div class="lesson-info">
+          <b>{{ l.subject.name }}</b>
+          <span>
+            {% if current_user.role == 'mentor' %}
+              Ученик: {{ l.student.full_name }}
+            {% else %}
+              Наставник: {{ l.mentor.full_name }}
+            {% endif %}
+            · {{ l.scheduled_at.strftime('%d.%m.%Y %H:%M') }}
+          </span>
+          <small>{{ l.topic or 'Учебная консультация' }} · {{ l.format }}</small>
+        </div>
+        <span class="status">{{ l.status }}</span>
+        <div class="row-actions">
+          {% if current_user.role == 'mentor' and l.status == 'Ожидает подтверждения' %}
+            <form method="post" action="{{ url_for('lesson_action', lesson_id=l.id, action='confirm') }}">
+              <button class="small-btn">Принять</button>
+            </form>
+            <form method="post" action="{{ url_for('lesson_action', lesson_id=l.id, action='reject') }}">
+              <button class="small-btn danger-btn">Отклонить</button>
+            </form>
+          {% elif l.status == 'Подтверждено' %}
+            <form method="post" action="{{ url_for('lesson_action', lesson_id=l.id, action='complete') }}">
+              <button class="small-btn">Завершить</button>
+            </form>
+          {% elif l.status not in ['Завершено', 'Отменено', 'Отклонено'] %}
+            <form method="post" action="{{ url_for('lesson_action', lesson_id=l.id, action='cancel') }}">
+              <button class="small-btn danger-btn">Отменить</button>
+            </form>
+          {% endif %}
+          {% if l.meeting_url %}
+            <a class="small-btn" href="{{ l.meeting_url.strip() }}" target="_blank" rel="noopener">Перейти в Discord</a>
+          {% endif %}
+          {% if current_user.role == 'mentor' and l.id == l.id %}
+            <form class="discord-box" method="post" action="{{ url_for('update_lesson_meeting', lesson_id=l.id) }}">
+              <input type="text" name="meeting_url" value="{{ l.meeting_url or '' }}" placeholder="https://discord.gg/..." class="discord-input">
+              <button class="small-btn" type="submit">Discord</button>
+            </form>
+          {% endif %}
+        </div>
+      </div>
+
+      {% if current_user.role == 'student' and l.status == 'Завершено' and not l.review %}
+        <form class="review-form" method="post" action="{{ url_for('review', lesson_id=l.id) }}">
+          <select name="rating">
+            <option value="5">★★★★★ — 5</option>
+            <option value="4">★★★★ — 4</option>
+            <option value="3">★★★ — 3</option>
+            <option value="2">★★ — 2</option>
+            <option value="1">★ — 1</option>
+          </select>
+          <input name="comment" placeholder="Оставить отзыв..." required>
+          <button class="small-btn">Отправить</button>
+        </form>
+      {% endif %}
+    {% else %}
+      <div class="empty-state">Занятий пока нет. Найди наставника в каталоге.
+            
+</div>
+    {% endfor %}
+  </section>
+
+  <aside class="panel">
+    <div class="panel-title">
+      <div>
+        <h2>Уведомления</h2>
+        <p class="muted">Последние события</p>
+      </div>
+    </div>
+    {% for n in notifications %}
+      <div class="notification">
+        <span class="notification-dot"></span>
+        <div>
+          {{ n.message }}
+          <small>{{ n.created_at.strftime('%d.%m.%Y %H:%M') }}</small>
+        </div>
+      </div>
+    {% else %}
+      <p class="muted">Новых уведомлений нет.</p>
+    {% endfor %}
+    <a class="text-link" href="{{ url_for('profile') }}">Настроить профиль →</a>
+  </aside>
+</div>
+
+{% if progress %}
+  <section class="panel progress-panel">
+    <div class="panel-title">
+      <h2>Мой учебный прогресс</h2>
+      <a class="text-link" href="{{ url_for('progress_page') }}">Все цели →</a>
+    </div>
+    <div class="progress-list">
+      {% for p in progress %}
+        <div>
+          <div class="progress-label">
+            <b>{{ p.goal }}</b>
+            <span>{{ p.progress_percent }}%</span>
+          </div>
+          <div class="progress-track">
+            <i style="width: {{ p.progress_percent }}%"></i>
+          </div>
+          <small>{{ p.subject.name }}</small>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+{% endif %}
+
+<section class="panel" id="schoolhouseGamification" style="margin-top: 16px;">
+  <div class="panel-title">
+    <div>
+      <h3>Очки и достижения (Schoolhouse style)</h3>
+      <p class="muted">
+        Уровень {{ user_gamification.level }} · {{ user_gamification.points }} очков активности ·
+        До следующего уровня: {{ user_gamification.points_to_next }} очков
+      </p>
+    </div>
+  </div>
+
+  <div style="width: 100%; height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-bottom: 14px;">
+    <div style="width: {{ user_gamification.level_progress_pct }}%; height: 100%; background: #0f172a; transition: width 0.25s ease;"></div>
+  </div>
+
+  <div class="muted" style="display:flex; flex-wrap:wrap; gap:14px; font-size:13px; margin-bottom:14px;">
+    <span>Занятий: <strong>{{ user_gamification.stats.lessons }}</strong></span>
+    <span>Подтверждено: <strong>{{ user_gamification.stats.confirmed_lessons }}</strong></span>
+    <span>Завершено: <strong>{{ user_gamification.stats.completed_lessons }}</strong></span>
+    <span>Сообщений отправлено: <strong>{{ user_gamification.stats.messages }}</strong></span>
+  </div>
+
+  {% if user_gamification.badges %}
+    <div style="display:flex; flex-wrap:wrap; gap:10px;">
+      {% for b in user_gamification.badges %}
+        <div class="gamification-badge-card" style="padding:12px 15px; border-radius:12px; background:#172642; border:1px solid rgba(253,186,116,0.4);">
+          <strong>{{ b.title }}</strong>
+          <div class="muted" style="font-size:12px;">{{ b.desc }}</div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="muted">Участвуйте в занятиях, общайтесь в чатах и отмечайте прогресс, чтобы открыть первые бейджи.</p>
+  {% endif %}
+</section>
+
+{% endblock %}

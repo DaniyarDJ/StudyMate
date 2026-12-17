@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}Сообщения — StudyMate{% endblock %}
+
+{% block content %}
+<section class="panel">
+  <div class="panel-title">
+    <div>
+      <h2>Сообщения</h2>
+      <p class="muted">Переписки между студентами и менторами.</p>
+    </div>
+  </div>
+
+  {% if dialogs %}
+    <div class="dialog-list">
+      {% for item in dialogs %}
+        {% set p = item.partner %}
+        <a class="dialog-item" href="{{ url_for('chat', user_id=p.id) }}">
+          <div>
+            <strong>{{ display_name(p) }}</strong>
+            <span class="muted">({{ p.role }})</span>
+            <div class="muted">
+              {% if item.last_message %}
+                {{ item.last_message.body }}
+              {% else %}
+                Начать переписку по занятию
+              {% endif %}
+            </div>
+          </div>
+          {% if item.last_message and item.last_message.created_at %}
+            <span class="muted">{{ item.last_message.created_at.strftime('%d.%m %H:%M') }}</span>
+          {% endif %}
+        </a>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="muted">Пока нет диалогов. Откройте карточку ментора или запишитесь на занятие, чтобы начать общение.</p>
+  {% endif %}
+</section>
+{% endblock %}

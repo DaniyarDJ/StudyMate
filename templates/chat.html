@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+
+{% block title %}Чат с {{ display_name(partner) }} — StudyMate{% endblock %}
+
+{% block content %}
+<section class="panel chat-panel">
+  <div class="panel-title">
+    <div>
+      <h2>Чат с {{ display_name(partner) }}</h2>
+      <p class="muted">Роль: {{ partner.role }} · {{ partner.email }}</p>
+    </div>
+    <a class="btn ghost" href="{{ url_for('messages') }}">Все диалоги</a>
+  </div>
+
+  <div class="chat-feed" id="chatFeed">
+    {% if messages %}
+      {% for m in messages %}
+        <div class="chat-msg {% if m.sender_id == current_user.id %}chat-msg--out{% else %}chat-msg--in{% endif %}">
+          <div class="chat-msg__meta">
+            <strong>{% if m.sender_id == current_user.id %}Вы{% else %}{{ display_name(partner) }}{% endif %}</strong>
+            <span>{{ m.created_at.strftime('%d.%m.%Y %H:%M') if m.created_at else '' }}</span>
+          </div>
+          <div class="chat-msg__text">{{ m.body }}</div>
+        </div>
+      {% endfor %}
+    {% else %}
+      <p class="muted">Сообщений пока нет. Напишите первое сообщение, чтобы обсудить детали занятия.</p>
+    {% endif %}
+  </div>
+
+  <div class="ai-chat-box" id="aiChatBox" style="display:none; margin-bottom: 14px; padding: 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+      <strong>Подсказка ИИ-помощника</strong>
+      <button type="button" class="btn ghost" id="useAiReplyBtn" style="display:none; padding: 4px 10px; font-size: 12px;">Вставить в сообщение</button>
+    </div>
+    <div id="aiChatResult" class="muted" style="white-space: pre-line;">Думаю над подсказкой...</div>
+  </div>
+
+  <form class="chat-form" method="post" id="directChatForm">
+    <textarea id="directMsgInput" name="body" rows="2" placeholder="Напишите сообщение..." required></textarea>
+    <button class="btn ghost" type="button" id="askAiInChatBtn">Спросить ИИ</button>
+    <button class="btn primary" type="submit">Отправить</button>
+  </form>
+</section>
+
+<script>
+(function () {
+  const askBtn = document.getElementById("askAiInChatBtn");
+  const msgInput = document.getElementById("directMsgInput");
+  const box = document.getElementById("aiChatBox");
+  const resultEl = document.getElementById("aiChatResult");
+  const useBtn = document.getElementById("useAiReplyBtn");
+  if (!askBtn || !msgInput || !box || !resultEl || !useBtn) return;
+
+  let lastReply = "";
+
+  askBtn.addEventListener("click", async function () {
+    const incomingBubbles = document.querySelectorAll("#chatFeed .chat-msg--in .chat-msg__text");
+    const lastIncoming = incomingBubbles.length ? incomingBubbles[incomingBubbles.length - 1].textContent.trim() : "";
+    const draft = msgInput.value.trim();
+
+    const prompt = draft
+      ? "Помоги улучшить или дополнить учебное сообщение для диалога студент-ментор. Коротко и по делу: " + draft
+      : (lastIncoming
+        ? "Предложи краткий и полезный ответ в учебном чате на сообщение: " + lastIncoming
+        : "Дай короткую подсказку, как студенту продуктивно начать обсуждение темы с ментором.");
+
+    box.style.display = "block";
+    useBtn.style.display = "none";
+    resultEl.textContent = "Думаю над подсказкой...";
+    askBtn.disabled = true;
+
+    try {
+      const resp = await fetch("/api/ai-assistant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt })
+      });
+      const data = await resp.json();
+      if (data.ok && data.reply) {
+        lastReply = data.reply.replace(/\*\*/g, "").trim();
+        resultEl.textContent = lastReply;
+        useBtn.style.display = "inline-block";
+      } else {
+        resultEl.textContent = data.error || "Не удалось получить подсказку.";
+      }
+    } catch (e) {
+      resultEl.textContent = "Ошибка сети при обращении к ИИ-помощнику.";
+    } finally {
+      askBtn.disabled = false;
+    }
+  });
+
+  useBtn.addEventListener("click", function () {
+    if (!lastReply) return;
+    msgInput.value = lastReply.slice(0, 600);
+    msgInput.focus();
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block title %}Мой прогресс — StudyMate{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">РАЗВИТИЕ</div>
+    <h1>Мои учебные цели</h1>
+    <p>Разбивай большие задачи на небольшие шаги.</p>
+  </div>
+</div>
+
+<div class="dashboard-grid">
+  <section class="panel">
+    <h2>Добавить цель</h2>
+    <form method="post" class="form">
+      <label>
+        Предмет
+        <select name="subject_id">
+          {% for s in subjects %}
+            <option value="{{ s.id }}">{{ s.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <label>
+        Цель
+        <input name="goal" required placeholder="Например, освоить основы SQL">
+      </label>
+
+      <label>
+        Заметка
+        <textarea name="progress_note" rows="3"></textarea>
+      </label>
+
+      <label>
+        Выполнение (%)
+        <input type="number" name="progress_percent" min="0" max="100" value="0">
+      </label>
+
+      <button class="btn primary">Добавить цель</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2>Текущие цели</h2>
+    {% for p in items %}
+      <div class="goal-item">
+        <div class="progress-label">
+          <b>{{ p.goal }}</b>
+          <strong>{{ p.progress_percent }}%</strong>
+        </div>
+        <div class="progress-track">
+          <i style="width: {{ p.progress_percent }}%"></i>
+        </div>
+        <small>{{ p.subject.name }} · обновлено {{ p.updated_at.strftime('%d.%m.%Y') }}</small>
+        <p>{{ p.progress_note }}</p>
+      </div>
+    {% else %}
+      <div class="empty-state">Добавь первую учебную цель.</div>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}

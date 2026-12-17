@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+
+{% block title %}Big Data аналитика — StudyMate{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">BIG DATA · ETL · STUDY ACTIVITY</div>
+    <h1>Аналитика платформы</h1>
+    <p>Агрегированные и обезличенные показатели учебной активности.</p>
+  </div>
+  <a class="btn ghost" href="{{ url_for('admin') }}">← Админ-панель</a>
+</div>
+
+<section class="panel">
+  <div class="panel-title">
+    <div>
+      <h2>Параметры отчёта</h2>
+      <p class="muted">Выберите период и предмет для анализа.</p>
+    </div>
+  </div>
+  <form class="filter-row" method="get">
+    <select name="period">
+      <option value="7" {% if period == '7' %}selected{% endif %}>7 дней</option>
+      <option value="30" {% if period == '30' %}selected{% endif %}>30 дней</option>
+      <option value="90" {% if period == '90' %}selected{% endif %}>90 дней</option>
+      <option value="180" {% if period == '180' %}selected{% endif %}>180 дней</option>
+    </select>
+    <select name="subject">
+      <option value="">Все предметы</option>
+      {% for s in subjects %}
+        <option value="{{ s.name }}" {% if subject == s.name %}selected{% endif %}>{{ s.name }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn primary">Применить</button>
+  </form>
+</section>
+
+<div class="metric-grid">
+  <div class="metric">
+    <span>Событий за период</span>
+    <b>{{ '{:,}'.format(data.total).replace(',', ' ') }}</b>
+    <small>Синтетические и учебные данные</small>
+  </div>
+  <div class="metric">
+    <span>Завершённые занятия</span>
+    <b>{{ data.completed }}</b>
+    <small>Доля: {{ data.completion_rate }}%</small>
+  </div>
+  <div class="metric">
+    <span>Отменённые занятия</span>
+    <b>{{ data.cancelled }}</b>
+    <small>Статус отмены</small>
+  </div>
+  <div class="metric">
+    <span>Средняя оценка</span>
+    <b>★ {{ data.avg_rating }}</b>
+    <small>Шкала от 1 до 5</small>
+  </div>
+</div>
+
+<div class="dashboard-grid">
+  <section class="panel">
+    <h2>Популярные предметы</h2>
+    {% for name, count in data.subjects %}
+      <div class="bar-row">
+        <span>{{ name }}</span>
+        <div class="bar">
+          <i style="width: {{ count * 100 / (data.subjects[0][1] if data.subjects else 1) }}%"></i>
+        </div>
+        <b>{{ count }}</b>
+      </div>
+    {% else %}
+      <p>Нет данных.</p>
+    {% endfor %}
+  </section>
+
+  <section class="panel">
+    <h2>Статусы событий</h2>
+    {% for name, count in data.statuses.items() %}
+      <div class="bar-row">
+        <span>{{ name }}</span>
+        <div class="bar">
+          <i style="width: {{ count * 100 / (data.total or 1) }}%"></i>
+        </div>
+        <b>{{ count }}</b>
+      </div>
+    {% endfor %}
+  </section>
+</div>
+
+<section class="panel">
+  <div class="panel-title">
+    <div>
+      <h2>Динамика активности</h2>
+      <p class="muted">Количество событий по дням</p>
+    </div>
+  </div>
+  <div class="chart">
+    {% for day, count in data.days[-30:] %}
+      <div class="chart-col" title="{{ day }}: {{ count }}">
+        <i style="height: {{ [count * 100 / (data.days|map(attribute=1)|max if data.days else 1), 100]|min }}%"></i>
+        <small>{{ day[5:] }}</small>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="panel etl-panel">
+  <div>
+    <div class="eyebrow">DATA ENGINEERING</div>
+    <h2>Демонстрация Big Data: 10 000+ событий</h2>
+    <p class="muted">Генерация тестовых событий → очистка и дедупликация → агрегация → Parquet/CSV.</p>
+    {% if data.etl_report %}
+      <p class="etl-result">
+        Последний ETL: {{ data.etl_report.processed }} записей · ошибок: {{ data.etl_report.errors }} · {{ data.etl_report.output }}
+      </p>
+    {% endif %}
+  </div>
+  <div class="etl-actions">
+    <form method="post" action="{{ url_for('generate_data_route') }}">
+      <input type="hidden" name="count" value="10000">
+      <button class="btn ghost">Сгенерировать 10 000 событий</button>
+    </form>
+    <form method="post" action="{{ url_for('etl_route') }}">
+      <button class="btn primary">Запустить ETL →</button>
+    </form>
+  </div>
+</section>
+
+<p class="footnote">
+  Примечание: в локальном прототипе применяются Python/Pandas и CSV/Parquet. Spark, Kafka и HDFS предусмотрены как расширение архитектуры согласно ТЗ.
+</p>
+{% endblock %}

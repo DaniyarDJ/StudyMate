@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+
+{% block title %}Мой профиль — StudyMate
+{% if current_user.role != 'admin' %}
+<section class="panel" style="margin-top: 16px;">
+  <div class="panel-title">
+    <div>
+      <h3>Очки и достижения (Schoolhouse style)</h3>
+      <p class="muted">Уровень {{ user_gamification.level }} · {{ user_gamification.points }} очков активности</p>
+    </div>
+{% endif %}
+  </div>
+  {% if user_gamification.badges %}
+    <div style="display:flex; flex-wrap:wrap; gap:10px;">
+      {% for b in user_gamification.badges %}
+        <div class="gamification-badge-card" style="padding:12px 15px; border-radius:12px; background:#172642; border:1px solid rgba(253,186,116,0.4);">
+          <strong>{{ b.title }}</strong>
+          <div class="muted" style="font-size:12px;">{{ b.desc }}</div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="muted">Участвуйте в занятиях, общайтесь в чатах и отмечайте прогресс, чтобы открыть первые бейджи.</p>
+</section>
+{% endif %}
+
+{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">АККАУНТ</div>
+    <h1>Мой профиль</h1>
+    <p>Расскажи о себе и настрой информацию для сообщества.</p>
+  </div>
+</div>
+
+<section class="panel form-panel">
+  <form method="post" class="form">
+    <label>
+      Полное имя
+      <input name="full_name" required value="{{ u.full_name }}">
+    </label>
+
+    <label>
+      Email
+      <input value="{{ u.email }}" disabled>
+    </label>
+
+    <label>
+      О себе
+      <textarea name="bio" rows="4" placeholder="Кратко расскажи о себе...">{{ u.bio }}</textarea>
+    </label>
+
+    {% if u.role == 'mentor' %}
+      <hr>
+      <h2>Профиль наставника</h2>
+
+      <label>
+        Опыт
+        <input name="experience" value="{{ u.mentor_profile.experience }}">
+      </label>
+
+      <label>
+        Формат занятий
+        <select name="teaching_format">
+          <option {% if u.mentor_profile.teaching_format == 'Онлайн' %}selected{% endif %}>Онлайн</option>
+          <option {% if u.mentor_profile.teaching_format == 'Очно' %}selected{% endif %}>Очно</option>
+          <option>Онлайн и очно</option>
+        </select>
+      </label>
+
+      <label>
+        Стоимость за час (сом)
+        <input type="number" min="0" name="hourly_rate" value="{{ u.mentor_profile.hourly_rate }}">
+      </label>
+
+      <label>
+        Предметы (можно выбрать несколько)
+        <select name="subjects" multiple size="7">
+          {% for s in subjects %}
+            <option value="{{ s.id }}" {% if u.mentor_profile.subjects|selectattr('subject_id', 'equalto', s.id)|list %}selected{% endif %}>{{ s.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <label>
+        Уровень владения
+        <select name="level">
+          <option>Средний</option>
+          <option>Продвинутый</option>
+          <option>Начальный</option>
+        </select>
+      </label>
+
+      <label>
+        Описание помощи
+        <input name="subject_description" placeholder="Как проходят ваши занятия?">
+      </label>
+    {% endif %}
+
+    <button class="btn primary">Сохранить изменения</button>
+  </form>
+</section>
+
+{% if current_user.role != 'admin' %}
+<section class="panel" id="schoolhouseGamification" style="margin-top: 16px;">
+  <div class="panel-title">
+    <div>
+      <h3>Очки и достижения (Schoolhouse style)</h3>
+      <p class="muted">
+        Уровень {{ user_gamification.level }} · {{ user_gamification.points }} очков активности ·
+        До следующего уровня: {{ user_gamification.points_to_next }} очков
+      </p>
+    </div>
+{% endif %}
+  </div>
+
+  <div style="width: 100%; height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-bottom: 14px;">
+    <div style="width: {{ user_gamification.level_progress_pct }}%; height: 100%; background: #0f172a; transition: width 0.25s ease;"></div>
+  </div>
+
+  <div class="muted" style="display:flex; flex-wrap:wrap; gap:14px; font-size:13px; margin-bottom:14px;">
+    <span>Занятий: <strong>{{ user_gamification.stats.lessons }}</strong></span>
+    <span>Подтверждено: <strong>{{ user_gamification.stats.confirmed_lessons }}</strong></span>
+    <span>Завершено: <strong>{{ user_gamification.stats.completed_lessons }}</strong></span>
+    <span>Сообщений отправлено: <strong>{{ user_gamification.stats.messages }}</strong></span>
+  </div>
+
+  {% if user_gamification.badges %}
+    <div style="display:flex; flex-wrap:wrap; gap:10px;">
+      {% for b in user_gamification.badges %}
+        <div class="gamification-badge-card" style="padding:12px 15px; border-radius:12px; background:#172642; border:1px solid rgba(253,186,116,0.4);">
+          <strong>{{ b.title }}</strong>
+          <div class="muted" style="font-size:12px;">{{ b.desc }}</div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="muted">Участвуйте в занятиях, общайтесь в чатах и отмечайте прогресс, чтобы открыть первые бейджи.</p>
+</section>
+{% endif %}
+
+{% endblock %}

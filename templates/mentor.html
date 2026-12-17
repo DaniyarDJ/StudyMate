@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+
+{% block title %}Профиль наставника — StudyMate{% endblock %}
+
+{% block content %}
+<a class="back-link" href="{{ url_for('index') }}">← Назад к каталогу</a>
+
+<div class="mentor-profile panel">
+  <div class="profile-cover"></div>
+
+  <div class="profile-main">
+    <div class="avatar big">{{ mentor.full_name[:1]|upper }}</div>
+    <div>
+      <div class="eyebrow">ПРОФИЛЬ НАСТАВНИКА</div>
+      <h1>{{ mentor.full_name }}</h1>
+      <p class="muted">{{ mentor.bio or 'Помогаю студентам достигать учебных целей.' }}</p>
+      <div class="mentor-meta">
+        <span>★ {{ '%.1f'|format(mentor.mentor_profile.rating or 0) }} рейтинг</span>
+        <span>{{ mentor.mentor_profile.experience }}</span>
+        <span>{{ mentor.mentor_profile.teaching_format }}</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="profile-columns">
+    <div>
+      <h2>Предметы и навыки</h2>
+      {% for ms in mentor.mentor_profile.subjects %}
+        <div class="subject-detail">
+          <b>{{ ms.subject.name }}</b>
+          <span>{{ ms.proficiency_level }}</span>
+          <p>{{ ms.description }}</p>
+        </div>
+      {% endfor %}
+
+      <h2>Отзывы студентов</h2>
+      {% for r in reviews %}
+        <div class="review-item">
+          <b>{{ r.author.full_name }}</b>
+          <span class="stars">{{ '★' * r.rating }}</span>
+          <p>{{ r.comment }}</p>
+        </div>
+      {% else %}
+        <p class="muted">Пока нет отзывов.</p>
+      {% endfor %}
+    </div>
+
+    <div class="booking-card">
+      <h2>Записаться на занятие</h2>
+      {% if current_user and current_user.role == 'student' %}
+        <form method="post" action="{{ url_for('book', mentor_id=mentor.id) }}" class="form">
+          <label>
+            Предмет
+            <select name="subject_id" required>
+              {% for ms in mentor.mentor_profile.subjects %}
+                <option value="{{ ms.subject_id }}">{{ ms.subject.name }}</option>
+              {% endfor %}
+            </select>
+          </label>
+
+          <label>
+            Дата и время
+            <input type="datetime-local" name="scheduled_at" required>
+          </label>
+
+          <label>
+            Длительность
+            <select name="duration">
+              <option>60</option>
+              <option>45</option>
+              <option>90</option>
+            </select>
+          </label>
+
+          <label>
+            Формат
+            <select name="format">
+              <option>Онлайн</option>
+              <option>Очно</option>
+            </select>
+          </label>
+
+          <label>
+            Тема занятия
+            <input name="topic" placeholder="Что хотите изучить?">
+          </label>
+
+          <button class="btn primary full">Отправить заявку →</button>
+        </form>
+      {% elif not current_user %}
+        <p>Войдите как студент, чтобы записаться.</p>
+        <a class="btn primary full" href="{{ url_for('login') }}">Войти</a>
+      {% else %}
+        <p class="muted">Запись доступна из аккаунта студента.</p>
+      {% endif %}
+
+      <div class="price">Стоимость: <b>{{ mentor.mentor_profile.hourly_rate|int }} сом / час</b></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+<a class="btn ghost" href="{{ url_for('chat', user_id=mentor.user_id if mentor.user_id is defined else mentor.id) }}">Написать ментору</a>
