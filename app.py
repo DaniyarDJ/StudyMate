@@ -18,7 +18,18 @@ from analytics import generate_events, run_etl, get_analytics
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "change-this-secret-key")
-app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///studymate.db"
+def _build_database_uri() -> str:
+    raw_url = (os.environ.get("DATABASE_URL") or "").strip()
+    if not raw_url:
+        return "sqlite:///studymate.db"
+    if raw_url.startswith("postgres://"):
+        raw_url = raw_url.replace("postgres://", "postgresql+psycopg://", 1)
+    elif raw_url.startswith("postgresql://"):
+        raw_url = raw_url.replace("postgresql://", "postgresql+psycopg://", 1)
+    return raw_url
+
+app.config["SQLALCHEMY_DATABASE_URI"] = _build_database_uri()
+app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {"pool_pre_ping": True}
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 db = SQLAlchemy(app)
 
@@ -287,8 +298,38 @@ def progress_page():
 @app.route("/admin")
 @role_required("admin")
 def admin():
-    users=User.query.order_by(User.created_at.desc()).all()
-    return render_template("admin.html",users=users,lessons=Lesson.query.order_by(Lesson.scheduled_at.desc()).limit(12).all(),reviews=Review.query.order_by(Review.created_at.desc()).all())
+    page = max(1, request.args.get("page", 1, type=int))
+    per_page = min(max(1, request.args.get("per_page", 25, type=int)), 100)
+    role_filter = request.args.get("role", "").strip()
+    q = request.args.get("q", "").strip()
+
+    total_users = User.query.count()
+    students_count = User.query.filter_by(role="student").count()
+    mentors_count = User.query.filter_by(role="mentor").count()
+    admins_count = User.query.filter_by(role="admin").count()
+
+    users_query = User.query
+    if role_filter in ("student", "mentor", "admin"):
+        users_query = users_query.filter_by(role=role_filter)
+    if q:
+        users_query = users_query.filter(
+            or_(User.full_name.ilike(f"%{q}%"), User.email.ilike(f"%{q}%"))
+        )
+
+    pagination = users_query.order_by(User.id.desc()).paginate(page=page, per_page=per_page, error_out=False)
+    return render_template(
+        "admin.html",
+        users=pagination.items,
+        pagination=pagination,
+        role_filter=role_filter,
+        q=q,
+        total_users=total_users,
+        students_count=students_count,
+        mentors_count=mentors_count,
+        admins_count=admins_count,
+        lessons=Lesson.query.order_by(Lesson.scheduled_at.desc()).limit(12).all(),
+        reviews=Review.query.order_by(Review.created_at.desc()).all(),
+    )
 
 @app.route("/admin/user/<int:user_id>/toggle",methods=["POST"])
 @role_required("admin")

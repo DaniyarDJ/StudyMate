@@ -5,3 +5,4 @@ pyarrow>=14.0
 pytest>=8.0
 gunicorn
 google-genai
+psycopg[binary]>=3.1,<4.0
